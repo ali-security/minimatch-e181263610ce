@@ -7,6 +7,10 @@ import { MinimatchOptions } from './index.js'
  * a magic character wrapped in a character class can only be satisfied by
  * that exact character.  In this mode, `\` is _not_ escaped, because it is
  * not interpreted as a magic character, but instead as a path separator.
+ *
+ * A leading `#` or `!` is escaped as well, so that the result is never a
+ * comment or a negated pattern. In `windowsPathsNoEscape` mode, a leading
+ * `!` is written as `@(!)`, because `[!` starts a negated class.
  */
 export const escape = (
   s: string,
@@ -17,7 +21,21 @@ export const escape = (
   // don't need to escape +@! because we escape the parens
   // that make those magic, and escaping ! as [!] isn't valid,
   // because [!]] is a valid glob class meaning not ']'.
-  return windowsPathsNoEscape
+  // However, at the start of the pattern, '!' negates the pattern and
+  // '#' makes it a comment, so the first character is handled below.
+  const e = windowsPathsNoEscape
     ? s.replace(/[?*()[\]]/g, '[$&]')
     : s.replace(/[?*()[\]\\]/g, '\\$&')
+  const c = e.charAt(0)
+  if (c === '#') {
+    return (windowsPathsNoEscape ? '[#]' : '\\#') + e.slice(1)
+  }
+  if (c === '!') {
+    // '[!]' can not be used, because '[!' starts a negated class, and
+    // '\' is a path separator in windowsPathsNoEscape mode. '@(!)'
+    // matches only '!'. If extglobs are disabled with `noext`, it
+    // matches nothing, rather than everything.
+    return (windowsPathsNoEscape ? '@(!)' : '\\!') + e.slice(1)
+  }
+  return e
 }

@@ -18,7 +18,11 @@ export const unescape = (
   {
     windowsPathsNoEscape = false,
   }: Pick<MinimatchOptions, 'windowsPathsNoEscape'> = {}
-) => {
+): string => {
+  // escape() writes a leading '!' as '@(!)' in windowsPathsNoEscape mode
+  if (windowsPathsNoEscape && s.startsWith('@(!)')) {
+    return '!' + unescape(s.slice(4), { windowsPathsNoEscape })
+  }
   return windowsPathsNoEscape
     ? s.replace(/\[([^\/\\])\]/g, '$1')
     : s.replace(/((?!\\).|^)\[([^\/\\])\]/g, '$1$2').replace(/\\([^\/])/g, '$1')
